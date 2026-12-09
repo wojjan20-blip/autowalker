@@ -29,9 +29,11 @@ public class AutoWalkerClient implements ClientModInitializer {
 
     private static final double SEARCH_RADIUS = 16.0;
     private static final double ATTACK_RANGE = 3.0;
+    private static final int ATTACK_INTERVAL_TICKS = 16; // 0,8 s (20 ticków = 1 s)
 
     private static KeyBinding toggleKey;
     private static boolean enabled = false;
+    private int ticksSinceAttack = ATTACK_INTERVAL_TICKS;
 
     @Override
     public void onInitializeClient() {
@@ -81,22 +83,27 @@ public class AutoWalkerClient implements ClientModInitializer {
             return;
         }
 
-        Optional<MobEntity> target = findTarget(client, player);
+        ticksSinceAttack++;
 
-        // Zawsze idź do przodu
+        // Cały czas idź do przodu (jak przy trzymanym W)
         client.options.forwardKey.setPressed(true);
         // Skacz, gdy przed graczem jest przeszkoda
         client.options.jumpKey.setPressed(player.horizontalCollision);
 
-        if (target.isPresent()) {
-            MobEntity mob = target.get();
-            lookAt(player, mob.getBoundingBox().getCenter());
+        Optional<MobEntity> target = findTarget(client, player);
+        if (target.isEmpty()) {
+            return; // brak potwora: po prostu idź dalej przed siebie
+        }
 
-            if (player.distanceTo(mob) <= ATTACK_RANGE
-                    && player.getAttackCooldownProgress(0.5f) >= 1.0f) {
-                client.interactionManager.attackEntity(player, mob);
-                player.swingHand(Hand.MAIN_HAND);
-            }
+        MobEntity mob = target.get();
+        // Obróć się w stronę potwora, żeby do niego iść
+        lookAt(player, mob.getBoundingBox().getCenter());
+
+        // Uderzaj co 0,8 s (16 ticków), gdy potwór jest w zasięgu
+        if (player.distanceTo(mob) <= ATTACK_RANGE && ticksSinceAttack >= ATTACK_INTERVAL_TICKS) {
+            client.interactionManager.attackEntity(player, mob);
+            player.swingHand(Hand.MAIN_HAND);
+            ticksSinceAttack = 0;
         }
     }
 
