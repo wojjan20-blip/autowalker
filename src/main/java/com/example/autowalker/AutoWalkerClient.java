@@ -27,7 +27,7 @@ import java.util.Optional;
  */
 public class AutoWalkerClient implements ClientModInitializer {
 
-    private static final double SEARCH_RADIUS = 16.0;
+    private static final double SEARCH_RADIUS = 50.0;
     private static final double ATTACK_RANGE = 3.0;
     private static final int ATTACK_INTERVAL_TICKS = 16; // 0,8 s (20 ticków = 1 s)
 
@@ -47,7 +47,16 @@ public class AutoWalkerClient implements ClientModInitializer {
                 category
         ));
 
+        // Na początku ticku, żeby klawisz W był ustawiony zanim gra przeliczy ruch gracza
+        ClientTickEvents.START_CLIENT_TICK.register(this::holdForward);
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+    }
+
+    private void holdForward(MinecraftClient client) {
+        if (enabled && client.player != null && client.world != null
+                && client.currentScreen == null) {
+            client.options.forwardKey.setPressed(true);
+        }
     }
 
     private void onTick(MinecraftClient client) {
@@ -57,8 +66,8 @@ public class AutoWalkerClient implements ClientModInitializer {
             enabled = !enabled;
             if (player != null) {
                 player.sendMessage(Text.literal(enabled
-                        ? "AutoWalker: WŁĄCZONY"
-                        : "AutoWalker: WYŁĄCZONY"), true);
+                        ? "AutoWalker v3: WŁĄCZONY"
+                        : "AutoWalker v3: WYŁĄCZONY"), true);
             }
             if (!enabled) {
                 releaseKeys(client);
